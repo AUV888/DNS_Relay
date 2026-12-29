@@ -5,6 +5,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "../include/DNS_arguments.h"
@@ -21,6 +22,69 @@ _Atomic int g_shutdown = 0;
  * created.  Used by server_mode_blocking_set(). */
 long worker_thread_cnt = 0;
 
+typedef struct {
+    int package_id;
+    int core_id;
+} physical_core_t;
+
+/*
+ * Count distinct (physical id, core id) pairs from /proc/cpuinfo.
+ * sysconf(_SC_NPROCESSORS_ONLN) reports logical CPUs and therefore counts
+ * SMT siblings twice; the worker target is physical cores minus one.
+ */
+static long detect_physical_cores(void) {
+    FILE* fp = fopen("/proc/cpuinfo", "r");
+    if (!fp)
+        return -1;
+
+    enum { MAX_PHYSICAL_CORES = 4096 };
+    physical_core_t seen[MAX_PHYSICAL_CORES];
+    long seen_count = 0;
+    char line[256];
+    int package_id = -1, core_id = -1;
+    int have_package = 0, have_core = 0;
+
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        if (strncmp(line, "processor", 9) == 0) {
+            if (have_package && have_core && seen_count < MAX_PHYSICAL_CORES) {
+                int duplicate = 0;
+                for (long i = 0; i < seen_count; i++) {
+                    if (seen[i].package_id == package_id && seen[i].core_id == core_id) {
+                        duplicate = 1;
+                        break;
+                    }
+                }
+                if (!duplicate) {
+                    seen[seen_count].package_id = package_id;
+                    seen[seen_count].core_id = core_id;
+                    seen_count++;
+                }
+            }
+            have_package = 0;
+            have_core = 0;
+        } else if (sscanf(line, "physical id : %d", &package_id) == 1) {
+            have_package = 1;
+        } else if (sscanf(line, "core id : %d", &core_id) == 1) {
+            have_core = 1;
+        }
+    }
+
+    if (have_package && have_core && seen_count < MAX_PHYSICAL_CORES) {
+        int duplicate = 0;
+        for (long i = 0; i < seen_count; i++) {
+            if (seen[i].package_id == package_id && seen[i].core_id == core_id) {
+                duplicate = 1;
+                break;
+            }
+        }
+        if (!duplicate)
+            seen_count++;
+    }
+
+    fclose(fp);
+    return seen_count > 0 ? seen_count : -1;
+}
+
 static void sigint_handler(int sig) {
     (void)sig;
     /* Async-signal-safe ONLY: a single lock-free atomic store.
@@ -36,8 +100,16 @@ static void sigint_handler(int sig) {
 }
 
 int main(int argc, char* argv[]) {
-    worker_thread_cnt = sysconf(_SC_NPROCESSORS_ONLN);
-    printf("This program will run on \033[31m\033[1m%ld\033[0m threads\n\033[0m", worker_thread_cnt);
+    long physical_cores = detect_physical_cores();
+    if (physical_cores < 1)
+        physical_cores = sysconf(_SC_NPROCESSORS_ONLN);
+    if (physical_cores < 1)
+        physical_cores = 1;
+    worker_thread_cnt = physical_cores > 1 ? physical_cores - 1 : 1;
+    printf("Detected \033[31m\033[1m%ld\033[0m physical core%s; starting "
+           "\033[31m\033[1m%ld\033[0m worker thread%s (+ main)\n\033[0m",
+           physical_cores, physical_cores == 1 ? "" : "s",
+           worker_thread_cnt, worker_thread_cnt == 1 ? "" : "s");
 
     parse_arguments(argc, argv);
     printf("Upstream server IPv4: %s\n", dns_server_addr);

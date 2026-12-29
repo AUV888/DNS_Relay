@@ -8,7 +8,6 @@
 #include <unistd.h>
 
 #include "../include/DNS_arguments.h"
-#include "../include/DNS_readlog.h"
 
 FILE* log_fp = NULL;
 
@@ -81,15 +80,6 @@ void log_write_nolock(uint64_t payload) {
 
     fwrite(&ts, sizeof(ts), 1, log_fp);
     fwrite(&pl, sizeof(pl), 1, log_fp);
-    if (debug_mode == 2) {
-        time_t sec = ts / 1000000;
-        struct tm* tm_info = localtime(&sec);
-        char buf[64];
-        strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", tm_info);
-        printf("%s.%06llu\t", buf, ts % 1000000);
-        log_event_t l = (log_event_t)(payload >> 48);
-        read_data(l, log_thread_id);
-    }
 }
 
 /* Unlocked core of log_write_bytes(): the caller MUST hold log_mutex. */

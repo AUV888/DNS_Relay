@@ -1,12 +1,15 @@
 CC       = gcc
 
 # ---- Build mode selection -----------------------------------------------
-# Default: release with aggressive optimization.  The flag set below is
-# the maximum common subset accepted without warnings by BOTH Apple
-# Clang (macOS) and GCC (Linux).
+# Default: optimized local build for Linux with aggressive optimization.
 #
 # Run `make debug` to swap to -O0 -g -Wall and rebuild.
-ifeq ($(DEBUG),1)
+# Run `make release` to build static x86_64 Linux release binaries.
+ifeq ($(RELEASE),1)
+CFLAGS    = -O0 -Wall -D_GNU_SOURCE -pthread
+LDFLAGS   = -static -s
+OBJDIR    = bin/release
+else ifeq ($(DEBUG),1)
 CFLAGS    = -O0 -g -Wall -fsanitize=thread
 LDFLAGS   =
 OBJDIR    = bin/debug
@@ -41,7 +44,7 @@ RELAY_OBJ = $(patsubst src/%.c, $(OBJDIR)/%.o, $(RELAY_SRC))
 TARGET    = ./bin/SND
 PARSER    = ./bin/Parser
 
-.PHONY: all build debug clean
+.PHONY: all build debug release clean
 
 all: build
 
@@ -70,8 +73,16 @@ $(PARSER): src/DNS_logparser.c $(HEADERS)
 debug:
 	$(MAKE) build DEBUG=1
 
+# Release build: portable x86_64 Linux binaries with -O0 and static linking.
+release:
+	@if [ "$$(uname -s)" != "Linux" ] || [ "$$(uname -m)" != "x86_64" ]; then \
+		echo "error: make release must run on Linux x86_64" >&2; \
+		exit 1; \
+	fi
+	$(MAKE) build RELEASE=1
+
 # Remove every .o anywhere under ./bin, plus the two binaries.
 clean:
 	rm -f $(TARGET) $(PARSER)
-	rm -rf bin/obj bin/debug
+	rm -rf bin/obj bin/debug bin/release
 	rm -f bin/*.o

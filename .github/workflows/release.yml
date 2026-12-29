@@ -1,0 +1,107 @@
+name: Release Linux x86_64
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential file
+
+      - name: Build static x86_64 release
+        run: |
+          make clean
+          make release
+
+      - name: Verify static binaries
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+
+          for binary in bin/SND bin/Parser; do
+            test -x "$binary"
+            if readelf -d "$binary" 2>/dev/null | grep -q '(NEEDED)'; then
+              echo "error: $binary is not statically linked" >&2
+              readelf -d "$binary"
+              exit 1
+            fi
+          done
+
+          file bin/SND bin/Parser
+
+      - name: Package release asset
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+          safe_tag="${tag//\//-}"
+          asset="snd-${safe_tag}-linux-x86_64.tar.gz"
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+
+          mkdir -p "$stage" dist
+          install -m 0755 bin/SND "$stage/SND"
+          install -m 0755 bin/Parser "$stage/Parser"
+          install -m 0644 README.md README.zh-CN.md LICENSE "$stage/"
+
+          source_date_epoch="$(git log -1 --format=%ct)"
+          tar \
+            --sort=name \
+            --mtime="@${source_date_epoch}" \
+            --owner=0 \
+            --group=0 \
+            --numeric-owner \
+            -C "$stage" \
+            -czf "dist/${asset}" \
+            SND Parser README.md README.zh-CN.md LICENSE
+
+          (
+            cd dist
+            sha256sum "$asset" > SHA256SUMS
+          )
+
+          tar -tzf "dist/${asset}"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snd-linux-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+          else
+            gh release create "$tag" dist/* \
+              --title "SND ${tag}" \
+              --generate-notes \
+              --verify-tag
+          fi

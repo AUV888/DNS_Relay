@@ -132,6 +132,8 @@ sudo ./bin/SND --server 8.8.8.8 --listenport 5353
 
 ```text
 SND/
+├── .github/
+│   └── workflows/release.yml  #   tag-triggered Linux x86_64 release workflow
 ├── bin/                       # Build output (executable + .o files)
 │   ├── SND                    #   final binary
 │   └── Parser                 #   binary log parser
@@ -235,6 +237,9 @@ make clean
 
 # Debug build with ThreadSanitizer
 make debug
+
+# Static x86_64 Linux release build (-O0)
+make release
 ```
 
 ## 📝 Log Parsing

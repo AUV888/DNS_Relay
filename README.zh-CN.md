@@ -132,6 +132,8 @@ sudo ./bin/SND --server 8.8.8.8 --listenport 5353
 
 ```text
 SND/
+├── .github/
+│   └── workflows/release.yml  #   推送 tag 时触发的 Linux x86_64 发布工作流
 ├── bin/                       # 构建输出（可执行文件和 .o 文件）
 │   ├── SND                    #   服务端可执行文件
 │   └── Parser                 #   二进制日志解析器
@@ -235,6 +237,9 @@ make clean
 
 # 启用 ThreadSanitizer 的调试构建
 make debug
+
+# Linux x86_64 静态发布构建（-O0）
+make release
 ```
 
 ## 📝 日志解析

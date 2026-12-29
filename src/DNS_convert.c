@@ -114,7 +114,7 @@ uint8_t* get_dns_answer(uint8_t* buf, uint8_t* start, const uint8_t* end, char* 
  * returns the new position via the return value.
  */
 const uint8_t* fast_decode_name(const uint8_t* pos, const uint8_t* pkt_start,
-                                       const uint8_t* pkt_end, char* result, int* result_len) {
+                                const uint8_t* pkt_end, char* result, int* result_len) {
     int idx = 0;
     int jmp_cnt = 0;
     /* When we follow a compression pointer we need to continue from the

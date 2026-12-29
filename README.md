@@ -5,7 +5,7 @@
 <p align="center"><a href="./README.zh-CN.md">中文</a></p>
 
 > ⚠️
-> **macOS is no longer supported starting with this multi-threaded version.** The server now depends on Linux eBPF (`BPF_PROG_TYPE_SK_REUSEPORT`, `BPF_MAP_TYPE_REUSEPORT_SOCKARRAY`, and `SO_ATTACH_REUSEPORT_EBPF`), which is unavailable on macOS. macOS users must use the stable single-threaded version from the `master` branch.
+> **macOS is no longer supported starting with this multi-threaded version.** The server now depends on Linux eBPF (`BPF_PROG_TYPE_SK_REUSEPORT`, `BPF_MAP_TYPE_REUSEPORT_SOCKARRAY`, and `SO_ATTACH_REUSEPORT_EBPF`), which is unavailable on macOS. macOS users must use the stable single-threaded version.
 
 ## 📖 Project Overview
 
@@ -43,7 +43,7 @@ This branch is the Linux/WSL2 multi-threaded version. Each worker owns a private
 - ✅ **Concurrent Processing** - Support for multiple simultaneous clients with sharded cache and transaction-ID tables.
 - ✅ **Configuration Support** - Runtime configuration through GNU-style command-line arguments.
 - ✅ **Binary Log Parser** - Includes `./bin/Parser` for inspecting binary debug logs with thread IDs.
-- ❌ **macOS Unsupported** - This branch depends on Linux eBPF and does not build or run on macOS. Use the `master` branch for macOS.
+- ❌ **macOS Unsupported** - This branch depends on Linux eBPF and does not build or run on macOS. Use the previous version for macOS.
 
 ## 🛠️ Development Environment
 

@@ -153,7 +153,7 @@ other half to `dnsperf`. On an 8-physical-core machine, the plan is typically:
 ```plaintext
 Server taskset CPUs:    0,2,4,6
 Benchmark taskset CPUs: 8,10,12,14
-dnsperf threads/clients: 4/4
+dnsperf threads/clients: 16/32
 ```
 
 The actual CPU numbers depend on the machine's SMT topology. The server still
@@ -213,14 +213,17 @@ SND_PORT=5680 ./artifact_evaluation/run_full_cache_server.sh
 SND_PORT=5680 ./artifact_evaluation/run_full_cache_bench.sh
 ```
 
-The benchmark output is written to
-`./artifact_evaluation/Full_Cache.log`. On the reference AMD Ryzen 7 8845H
-machine (8 physical cores / 16 logical CPUs) using the default 4+4 physical
-core split and 7 server workers, the measured result was:
+The benchmark script uses fixed `dnsperf -T 16 -c 32` settings and writes its output to `./artifact_evaluation/Full_Cache.log`. On the reference AMD Ryzen 7 8845H machine (8 physical cores / 16 logical CPUs), the 16-shard mutex implementation with 7 server workers produced these five runs:
 
 ```plaintext
-Queries per second:   346279.935833
+(cache, -T, -c) = (16, 16, 32) #1 Queries per second:   614851.776604
+(cache, -T, -c) = (16, 16, 32) #2 Queries per second:   647035.067459
+(cache, -T, -c) = (16, 16, 32) #3 Queries per second:   635542.258646
+(cache, -T, -c) = (16, 16, 32) #4 Queries per second:   647296.897426
+(cache, -T, -c) = (16, 16, 32) #5 Queries per second:   640928.340524
 ```
+
+The five-run median is **640,928.340524 QPS**, and the peak is **647,296.897426 QPS**.
 
 Do not compare this benchmark using a single-client, unpinned `dnsperf`
 command. In a local loopback test, one client socket receiving replies from
@@ -231,4 +234,4 @@ even though the server itself can scale much higher.
 
 Zero cache results were tested on a MacBook Pro (M4 Pro chip).
 
-Mixed cache and full cache results were tested on a WSL laptop (AMD Ryzen R7-8845H chip).
+Full cache results were tested on a WSL laptop (AMD Ryzen R7-8845H chip).

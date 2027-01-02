@@ -1,6 +1,6 @@
-# 🚀 **SND** - **S**ND 的 **N**on-recursive **D**NS
+# 🚀 **SND** - **S**ND's **N**on-recursive **D**NS
 
-[![C Standards](https://img.shields.io/badge/Language-POSIX%20C-blue.svg)]()  [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20WSL2-brightgreen.svg)]()  [![Academic Score](https://img.shields.io/badge/Course%20Score-99%2F100-brightgreen.svg)]()  [![Full Cache](https://img.shields.io/badge/Full%20Cache-346k%20QPS-green.svg)]()  [![Artifacts Available](https://img.shields.io/badge/Artifacts-Available-brightgreen)](./artifact_evaluation/AE_README.md)
+[![C Standards](https://img.shields.io/badge/Language-POSIX%20C-blue.svg)]()  [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20WSL2-brightgreen.svg)]()  [![Academic Score](https://img.shields.io/badge/Course%20Score-99%2F100-brightgreen.svg)]()  [![Full Cache](https://img.shields.io/badge/Full%20Cache-640k%20QPS-green.svg)]()  [![Artifacts Available](https://img.shields.io/badge/Artifacts-Available-brightgreen)](./artifact_evaluation/AE_README.md)
 
 <p align="center"><a href="./README.md">English</a></p>
 
@@ -21,7 +21,7 @@
 
 ## ✨ 功能特性
 
-- ✅ **高性能** — No Cache：**9,218.73** QPS；Full Cache：**346,279.94** QPS
+- ✅ **高性能** — No Cache：**9,218.73** QPS；Full Cache：**640,928.34** QPS（5 次中位数，峰值 **647,296.90**）
 
 <blockquote>
 
@@ -30,7 +30,7 @@
 <br>
 <p> <strong>测试说明：</strong> No Cache 数据（9,218.73 QPS）来自 artifact guide 中的 60 秒测试，性能会明显受到上游 DNS 和网络环境影响。Full Cache 测试不依赖上游延迟，是衡量服务器内部处理能力的主要指标。</p>
 
-<p> <strong>最新 Full Cache 结果：</strong>在配备 AMD Ryzen 7 8845H 的 WSL2 机器上，服务器使用 7 个 worker 线程，最新测得 <strong>346,279.935833 QPS</strong>。该机器具有 8 个物理核心和 16 个逻辑 CPU；复现脚本默认将其中 4 个物理核心分配给服务器，另外 4 个物理核心分配给本机 <code>dnsperf</code>。</p>
+<p> <strong>最新 Full Cache 结果：</strong>16 分片 mutex 实现在 <code>dnsperf -T 16 -c 32</code> 下取得五次测试中位数 <strong>640,928.340524 QPS</strong>，峰值为 <strong>647,296.897426 QPS</strong>。测试机器为配备 AMD Ryzen 7 8845H 的 WSL2 环境，具有 8 个物理核心和 16 个逻辑 CPU；7 个服务端 worker 共享其中 4 个物理核心，本机压测端使用另外 4 个物理核心。</p>
 
 <p> <strong>本机压测注意事项：</strong>本机 loopback 压测对 CPU 绑定非常敏感。如果不做绑核并只使用单客户端 <code>dnsperf</code>，一个客户端 socket 同时接收来自多个服务器 CPU 的响应，可能成为瓶颈，使吞吐稳定在 50k QPS 左右。请使用 <code>artifact_evaluation/</code> 中的复现脚本获得有代表性的结果。</p>
 </details>
@@ -212,7 +212,7 @@ dnsperf -s 127.0.0.1 -d ./artifact_evaluation/A_request.txt -Q 50000 -q 50000 -p
 ```text
 服务端 taskset CPU：  0,2,4,6
 压测端 taskset CPU：  8,10,12,14
-dnsperf 线程/客户端： 4/4
+dnsperf 线程/客户端： 16/32
 ```
 
 服务器内部仍会根据物理核心数创建 `physical_cores - 1` 个 worker。脚本使用 `192.0.2.1`（RFC 5737 TEST-NET-1）作为上游占位地址，确保意外的缓存未命中也不会访问真实公共 DNS。
@@ -224,7 +224,7 @@ dnsperf 线程/客户端： 4/4
 ./artifact_evaluation/run_full_cache_bench.sh --print-plan
 ```
 
-最新测试结果为 **346,279.935833 QPS**。完整复现步骤以及 `BENCH_CLIENT_CORES`、`SND_PORT` 等覆盖参数请参考 [./artifact_evaluation/AE_README.md](./artifact_evaluation/AE_README.md)。
+最新 mutex 测试结果的中位数为 **640,928.340524 QPS**，峰值为 **647,296.897426 QPS**。全部五次测试结果以及 `BENCH_CLIENT_CORES`、`SND_PORT` 等覆盖参数请参考 [./artifact_evaluation/AE_README.md](./artifact_evaluation/AE_README.md)。
 
 ## 🔧 构建选项
 
@@ -267,7 +267,7 @@ cat /path/to/file | ./bin/Parser --color | less -R
 | ----------------- | -----------------------: | ---------------------------------------------------------------------------------------------------------------------------------- |
 | No Cache 平均延迟 |               0.392673 s | 面向远程上游时的平均查询延迟，依赖网络环境。                                                                                       |
 | No Cache QPS      |             9,218.731278 | `AE_README.md` 中记录的 No Cache 数据，依赖上游和网络。                                                                          |
-| Full Cache QPS    | **346,279.935833** | 在 AMD Ryzen 7 8845H WSL2 机器上使用 7 个服务端 worker（8 个物理核心 / 16 个逻辑 CPU），采用默认的 4+4 服务端/压测端物理核心划分。 |
+| Full Cache QPS    | **640,928.340524** | 16 分片 mutex 缓存配合 `dnsperf -T 16 -c 32` 的五次测试中位数（峰值 647,296.897426），使用 7 个服务端 worker 和默认 4+4 物理核心划分，测试环境为 AMD Ryzen 7 8845H WSL2。 |
 
 ## 👥 开发团队
 

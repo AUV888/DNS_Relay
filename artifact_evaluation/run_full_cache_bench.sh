@@ -89,12 +89,11 @@ fi
 
 SERVER_CPUS="$(IFS=,; printf '%s' "${SERVER_REPS[*]}")"
 CLIENT_CPUS="$(IFS=,; printf '%s' "${CLIENT_REPS[*]}")"
-CLIENT_THREADS="${#CLIENT_REPS[@]}"
 
 print_plan() {
     echo "Detected usable physical cores: $PHYSICAL_CORES"
     echo "Server taskset CPUs:            $SERVER_CPUS"
-    echo "Benchmark taskset CPUs:         $CLIENT_CPUS ($CLIENT_THREADS client threads)"
+    echo "Benchmark taskset CPUs:         $CLIENT_CPUS (dnsperf -T 16 -c 32)"
 }
 
 if [[ "${1:-}" == "--print-plan" ]]; then
@@ -124,7 +123,7 @@ fi
 
 print_plan
 echo "[bench] server: 127.0.0.1:$PORT"
-echo "[bench] threads/clients: $CLIENT_THREADS/$CLIENT_THREADS"
+echo "[bench] threads/clients: 16/32"
 echo "[bench] results: $ROOT_DIR/artifact_evaluation/Full_Cache.log"
 
 cd "$ROOT_DIR"
@@ -132,8 +131,8 @@ taskset --cpu-list "$CLIENT_CPUS" dnsperf \
     -s 127.0.0.1 \
     -p "$PORT" \
     -d ./artifact_evaluation/A_request.txt \
-    -T "$CLIENT_THREADS" \
-    -c "$CLIENT_THREADS" \
-    -Q 500000 \
+    -T 16 \
+    -c 32 \
+    -Q 5000000 \
     -q 65500 |
     tee ./artifact_evaluation/Full_Cache.log

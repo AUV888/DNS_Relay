@@ -1,6 +1,6 @@
 # 🚀 **SND** - **S**ND's **N**on-recursive **D**NS
 
-[![C Standards](https://img.shields.io/badge/Language-POSIX%20C-blue.svg)]()  [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20WSL2-brightgreen.svg)]()  [![Academic Score](https://img.shields.io/badge/Course%20Score-99%2F100-brightgreen.svg)]()  [![Full Cache](https://img.shields.io/badge/Full%20Cache-346k%20QPS-green.svg)]()  [![Artifacts Available](https://img.shields.io/badge/Artifacts-Available-brightgreen)](./artifact_evaluation/AE_README.md)
+[![C Standards](https://img.shields.io/badge/Language-POSIX%20C-blue.svg)]()  [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20WSL2-brightgreen.svg)]()  [![Academic Score](https://img.shields.io/badge/Course%20Score-99%2F100-brightgreen.svg)]()  [![Full Cache](https://img.shields.io/badge/Full%20Cache-640k%20QPS-green.svg)]()  [![Artifacts Available](https://img.shields.io/badge/Artifacts-Available-brightgreen)](./artifact_evaluation/AE_README.md)
 
 <p align="center"><a href="./README.zh-CN.md">中文</a></p>
 
@@ -21,7 +21,7 @@ This branch is the Linux/WSL2 multi-threaded version. Each worker owns a private
 
 ## ✨ Features
 
-- ✅ **High Performance** - No Cache: **9,218.73** QPS, Full Cache: **346,279.94** QPS
+- ✅ **High Performance** - No Cache: **9,218.73** QPS, Full Cache: **640,928.34** QPS (5-run median; peak **647,296.90**)
 
 <blockquote>
 
@@ -30,7 +30,7 @@ This branch is the Linux/WSL2 multi-threaded version. Each worker owns a private
 <br>
 <p> <strong>Testing caveats and methodology:</strong> The "No Cache" figure (9,218.73 QPS) uses the 60-second test described in the artifact guide and is strongly dependent on the upstream resolver and network conditions. The full-cache benchmark is independent of upstream latency and is the primary indicator of the server's internal processing capability.</p>
 
-<p> <strong>Full-cache result:</strong> The latest full-cache measurement is <strong>346,279.935833 QPS</strong> on an AMD Ryzen 7 8845H WSL2 machine with 8 physical cores and 16 logical CPUs. The server ran with 7 worker threads, while the reproduction scripts assigned 4 physical cores to the server and 4 physical cores to the local <code>dnsperf</code> load generator.</p>
+<p> <strong>Full-cache result:</strong> The mutex implementation with 16 cache shards reached a five-run median of <strong>640,928.340524 QPS</strong> and a peak of <strong>647,296.897426 QPS</strong> using <code>dnsperf -T 16 -c 32</code>. The machine was an AMD Ryzen 7 8845H WSL2 environment with 8 physical cores and 16 logical CPUs; 7 server workers shared 4 physical cores while the local load generator used the other 4.</p>
 
 <p> <strong>Local benchmark caveat:</strong> CPU affinity is important for localhost testing. An unpinned single-client <code>dnsperf</code> command can plateau near 50k QPS because one client socket receiving replies from multiple server CPUs becomes the bottleneck. Use the scripts in <code>artifact_evaluation/</code> for representative results.</p>
 </details>
@@ -212,7 +212,7 @@ On an 8-physical-core machine, the default taskset plan is typically:
 ```text
 Server taskset CPUs:    0,2,4,6
 Benchmark taskset CPUs: 8,10,12,14
-dnsperf threads/clients: 4/4
+dnsperf threads/clients: 16/32
 ```
 
 The server still creates `physical_cores - 1` workers internally. The scripts use `192.0.2.1` (RFC 5737 TEST-NET-1) as the upstream placeholder so that accidental cache misses cannot contact a real public resolver.
@@ -224,7 +224,7 @@ Inspect the plan without starting the benchmark:
 ./artifact_evaluation/run_full_cache_bench.sh --print-plan
 ```
 
-The latest result is **346,279.935833 QPS**. See [./artifact_evaluation/AE_README.md](./artifact_evaluation/AE_README.md) for details and override options such as `BENCH_CLIENT_CORES` and `SND_PORT`.
+The latest mutex result is a five-run median of **640,928.340524 QPS**, with a peak of **647,296.897426 QPS**. See [./artifact_evaluation/AE_README.md](./artifact_evaluation/AE_README.md) for all five measurements and override options such as `BENCH_CLIENT_CORES` and `SND_PORT`.
 
 ## 🔧 Build Options
 
@@ -267,7 +267,7 @@ The values below are taken from the latest [artifact evaluation guide](./artifac
 | --------------------- | -----------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | No Cache Avg. Latency |               0.392673 s | Average query latency against a remote upstream; network dependent.                                                                                     |
 | No Cache QPS          |             9,218.731278 | Network-dependent "No Cache" measurement from `AE_README.md`.                                                                                         |
-| Full Cache QPS        | **346,279.935833** | 7 server workers on an AMD Ryzen 7 8845H WSL2 machine (8 physical cores / 16 logical CPUs), using the default 4+4 server/benchmark physical-core split. |
+| Full Cache QPS        | **640,928.340524** | Five-run median (peak 647,296.897426) for the 16-shard mutex cache with `dnsperf -T 16 -c 32`, 7 server workers, and the default 4+4 physical-core split on AMD Ryzen 7 8845H WSL2. |
 
 ## 👥 Development Team
 
